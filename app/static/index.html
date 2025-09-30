@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Code Explainer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --maxw: 900px; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background: #fafafa; color: #111; }
+    header { background: #111; color: #fff; padding: 1rem 1.25rem; }
+    header h1 { margin: 0; font-size: 1.25rem; letter-spacing: .2px; }
+    main { max-width: var(--maxw); margin: 2rem auto; padding: 0 1rem; }
+    .card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 1rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    label { display: block; font-weight: 600; margin: .75rem 0 .35rem; }
+    textarea { width: 100%; height: 220px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; padding: .75rem; border: 1px solid #ddd; border-radius: 8px; background: #fcfcfc; }
+    input, select { width: 100%; max-width: 320px; padding: .5rem .6rem; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .actions { margin-top: 1rem; display: flex; gap: .75rem; align-items: center; }
+    button { padding: .6rem 1rem; border-radius: 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+    button[disabled] { opacity: .6; cursor: not-allowed; }
+    pre { white-space: pre-wrap; word-wrap: break-word; background: #f6f8fa; border: 1px solid #e6e6e6; border-radius: 12px; padding: 1rem; overflow: auto; }
+    .muted { color: #666; }
+    footer { max-width: var(--maxw); margin: 2rem auto; padding: 0 1rem 2rem; color: #666; font-size: .9rem; }
+    @media (max-width: 720px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Code Explainer</h1>
+  </header>
+
+  <main>
+    <section class="card">
+      <p class="muted">Paste code below and get an AI-generated explanation.</p>
+
+      <label for="code">Code snippet</label>
+      <textarea id="code" spellcheck="false" placeholder="Paste your code here..."># Example (Python - bubble sort)
+mylist = [64, 34, 25, 12, 22, 11, 90, 5]
+
+n = len(mylist)
+for i in range(n-1):
+    for j in range(n-i-1):
+        if mylist[j] > mylist[j+1]:
+            mylist[j], mylist[j+1] = mylist[j+1], mylist[j]
+
+print(mylist)</textarea>
+
+      <div class="row">
+        <div>
+          <label for="language">Language (optional)</label>
+          <input id="language" type="text" placeholder="python, javascript, c++ ..." />
+        </div>
+        <div>
+          <label for="detail">Detail</label>
+          <select id="detail">
+            <option value="brief">brief</option>
+            <option value="balanced" selected>balanced</option>
+            <option value="deep">deep</option>
+          </select>
+        </div>
+        <div>
+          <label for="style">Style</label>
+          <select id="style">
+            <option value="plain-english" selected>plain-english</option>
+            <option value="step-by-step">step-by-step</option>
+            <option value="beginner">beginner</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="go" onclick="send()">Explain Code</button>
+        <span id="status" class="muted"></span>
+      </div>
+    </section>
+
+    <h2>Explanation</h2>
+    <pre id="output" class="card">[nothing yet]</pre>
+  </main>
+
+  <footer>
+    Tip: if you see “rate limit” errors, try again in a few seconds or switch to the dummy provider while testing.
+  </footer>
+
+  <script>
+    function pretty(obj) { return JSON.stringify(obj, null, 2); }
+
+    async function send() {
+      const btn = document.getElementById("go");
+      const status = document.getElementById("status");
+      const out = document.getElementById("output");
+
+      const payload = {
+        code: document.getElementById("code").value,
+        language: document.getElementById("language").value || null,
+        detail: document.getElementById("detail").value,
+        style: document.getElementById("style").value
+      };
+
+      if (!payload.code.trim()) {
+        out.textContent = "Please paste some code.";
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = "Thinking…";
+      out.textContent = "";
+
+      try {
+        const res = await fetch("/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const ct = res.headers.get("content-type") || "";
+        const text = await res.text();
+
+        if (!res.ok) {
+          // Try to parse structured error, otherwise show raw text
+          try {
+            const err = JSON.parse(text);
+            out.textContent = "Error: " + (err.detail || res.statusText);
+          } catch {
+            out.textContent = "Error: " + text;
+          }
+          return;
+        }
+
+        // Successful response: show JSON nicely
+        try {
+          const data = ct.includes("application/json") ? JSON.parse(text) : JSON.parse(text);
+          out.textContent = pretty(data);
+        } catch {
+          out.textContent = text; // fallback
+        }
+      } catch (e) {
+        out.textContent = "Network error: " + e;
+      } finally {
+        btn.disabled = false;
+        status.textContent = "";
+      }
+    }
+  </script>
+</body>
+</html>
